@@ -14,12 +14,12 @@
 # frame_id 'gps', time_ref_source 'gps' and useRMC False are the driver's
 # defaults too (nmea_navsat_driver 2.0.1), so its output looks the same
 # whether the file set them or not, and port is overridden on the command
-# line. rclpy drops a
-# parameter the node does not declare without a word, and the driver never
-# spins, so its parameter services do not answer. Misspelt keys are caught by
-# the guard test (the file's keys are exactly CHECKED, names checked by hand
-# against what nmea_navsat_driver 2.0.1 declares) and by the KeyError when a
-# test indexes parameters(), not by the driver's behaviour.
+# line. rclpy drops a parameter the node does not declare without a word, and
+# the driver never spins, so its parameter services do not answer. Misspelt
+# keys are caught by the static guard test_the_file_sets_only_checked_parameters
+# (the file's keys are exactly CHECKED, names checked by hand against what
+# nmea_navsat_driver 2.0.1 declares) and by the KeyError when a test indexes
+# parameters(), not by the driver's behaviour.
 import os
 from pathlib import Path
 import pty
@@ -58,6 +58,12 @@ def parameters():
 
 def test_the_section_is_the_drivers_node_name():
     assert list(yaml.safe_load(CONFIG.read_text())) == [NODE]
+
+
+def test_the_file_sets_only_checked_parameters():
+    # A static guard, not a driver check: a key outside CHECKED (a new
+    # parameter, or a misspelt one the driver would drop silently) fails here.
+    assert set(parameters()) == CHECKED
 
 
 def test_baud_is_the_receivers_9600():
@@ -176,10 +182,6 @@ def driver_on_a_pty():
             thread.join(timeout=5)
         os.close(controller)
         os.close(device)
-
-
-def test_every_parameter_is_checked_on_the_driver():
-    assert set(parameters()) == CHECKED
 
 
 @pytest.mark.skipif(driver() is None, reason='nmea_navsat_driver is not installed')
