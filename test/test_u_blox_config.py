@@ -3,11 +3,20 @@
 #
 # The static tests read the file. The driver test runs the installed
 # nmea_serial_driver with it on a pseudo terminal instead of /dev/ttyGPS,
-# writes the NMEA sentences an M8 sends once a second, and checks that every
-# parameter of the file shows in what the driver does. rclpy drops a parameter
-# the node does not declare without a word, so a misspelt name would silently
-# fall back to the driver's default; and the driver never spins, so its
-# parameter services do not answer.
+# writes the NMEA sentences an M8 sends once a second, and checks that the
+# driver starts with the file and publishes /fix and /time_reference as
+# configured.
+#
+# What the driver test proves is limited: of the file's values only baud
+# (driver default 4800) differs from the driver's default. frame_id 'gps',
+# time_ref_source 'gps' and useRMC False are the driver's defaults too
+# (nmea_navsat_driver 2.0.1), so its output looks the same whether the file
+# set them or not, and port is overridden on the command line. rclpy drops a
+# parameter the node does not declare without a word, and the driver never
+# spins, so its parameter services do not answer. Misspelt keys are caught by
+# the guard test (the file's keys are exactly CHECKED, names checked by hand
+# against what nmea_navsat_driver 2.0.1 declares) and by the KeyError when a
+# test indexes parameters(), not by the driver's behaviour.
 import os
 from pathlib import Path
 import pty
@@ -32,7 +41,8 @@ NODE = 'nmea_navsat_driver'
 LATITUDE = 53.0758
 LONGITUDE = 8.8072
 
-# Each of these has a check in the driver test; a new parameter needs one.
+# The parameter names the driver declares that the file sets. Each has a
+# check in the tests; a new parameter needs one.
 CHECKED = {'port', 'baud', 'frame_id', 'time_ref_source', 'useRMC'}
 
 

@@ -23,8 +23,10 @@ find_package(ament_cmake REQUIRED)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
-  # No license is chosen for this package yet (package.xml), so there is no
-  # copyright notice to check. Remove this line once there is one.
+  # No license is chosen for this package yet (package.xml says TODO), and the
+  # test has no copyright header. The launch file keeps the Apache-2.0 header
+  # of the OSRF example it came from. Skip the copyright check until the
+  # package has a license, as pilsbot_navigation does.
   set(ament_cmake_copyright_FOUND TRUE)
   # the following line skips cpplint (only works in a git repo)
   # uncomment the line when this package is not in a git repo
