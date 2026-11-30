@@ -8,10 +8,13 @@
 # configured.
 #
 # What the driver test proves is limited: of the file's values only baud
-# (driver default 4800) differs from the driver's default. frame_id 'gps',
-# time_ref_source 'gps' and useRMC False are the driver's defaults too
-# (nmea_navsat_driver 2.0.1), so its output looks the same whether the file
-# set them or not, and port is overridden on the command line. rclpy drops a
+# (driver default 4800) and epe_quality1 (driver default 4.0) differ from the
+# driver's defaults, so only they are confirmed through the driver's
+# behaviour (the rate it opens the port at, and the covariance of /fix).
+# frame_id 'gps', time_ref_source 'gps' and useRMC False are the driver's
+# defaults too (nmea_navsat_driver 2.0.1), so its output looks the same
+# whether the file set them or not, and port is overridden on the command
+# line. rclpy drops a
 # parameter the node does not declare without a word, and the driver never
 # spins, so its parameter services do not answer. Misspelt keys are caught by
 # the guard test (the file's keys are exactly CHECKED, names checked by hand
@@ -41,9 +44,12 @@ NODE = 'nmea_navsat_driver'
 LATITUDE = 53.0758
 LONGITUDE = 8.8072
 
+# The HDOP of the test's GGA sentences (a good M8 fix in the open).
+HDOP = 1.01
+
 # The parameter names the driver declares that the file sets. Each has a
 # check in the tests; a new parameter needs one.
-CHECKED = {'port', 'baud', 'frame_id', 'time_ref_source', 'useRMC'}
+CHECKED = {'port', 'baud', 'frame_id', 'time_ref_source', 'useRMC', 'epe_quality1'}
 
 
 def parameters():
@@ -76,6 +82,14 @@ def test_fix_comes_from_gga():
     assert parameters()['useRMC'] is False
 
 
+def test_a_standalone_fix_has_the_m8s_2_1_m_per_axis():
+    # GGA fix quality 1 (standalone GPS). The driver's covariance is
+    # (HDOP * epe)^2 per horizontal axis; 2.1 m matches the M8's 2.5 m CEP
+    # and the sim relay's [4.5, 4.5, 18] (spike decision 10,
+    # pilsbot_gnss_receiver#2). The driver's default is 4.0 m.
+    assert parameters()['epe_quality1'] == pytest.approx(2.1)
+
+
 def test_the_one_hz_fix_rate_is_documented():
     assert '1 Hz' in CONFIG.read_text()
 
@@ -97,7 +111,7 @@ def m8_epoch(utc):
     lat_deg, lat_min = minutes(LATITUDE)
     lon_deg, lon_min = minutes(LONGITUDE)
     gga = (f'GNGGA,{utc},{lat_deg:02d}{lat_min:08.5f},N,{lon_deg:03d}{lon_min:08.5f},E,'
-           '1,08,1.01,5.0,M,45.0,M,,')
+           f'1,08,{HDOP:.2f},5.0,M,45.0,M,,')
     vtg = 'GNVTG,,T,,M,0.000,N,0.000,K,A'
     return nmea(gga) + nmea(vtg)
 
@@ -200,9 +214,15 @@ def test_the_driver_runs_with_the_file(driver_on_a_pty):
         assert fix.latitude == pytest.approx(LATITUDE, abs=1e-6)
         assert fix.longitude == pytest.approx(LONGITUDE, abs=1e-6)
         # useRMC false: the fix comes from GGA, with a covariance from HDOP
-        # (RMC's fix has none).
+        # (RMC's fix has none). GGA fix quality 1 selects epe_quality1:
+        # (HDOP * epe)^2 east and north. Up is (2 * HDOP * 2 * epe)^2 in
+        # nmea_navsat_driver 2.0.1 (its FIXME doubles the vertical std twice);
+        # localisation fuses only x and y of /fix.
+        epe = parameters()['epe_quality1']
         assert fix.position_covariance_type == NavSatFix.COVARIANCE_TYPE_APPROXIMATED
-        assert fix.position_covariance[0] > 0
+        assert fix.position_covariance[0] == pytest.approx((HDOP * epe) ** 2)
+        assert fix.position_covariance[4] == pytest.approx((HDOP * epe) ** 2)
+        assert fix.position_covariance[8] == pytest.approx((4 * HDOP * epe) ** 2)
 
         assert time_references[0].source == parameters()['time_ref_source']
     finally:
