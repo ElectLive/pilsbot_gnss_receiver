@@ -12,3 +12,8 @@ nmea_navsat_driver:
     time_ref_source: "gps"
     # The fix from GGA: fix quality and HDOP, turned into a covariance.
     useRMC: False
+    # Estimated position error (m) of a standalone fix (GGA fix quality 1).
+    # The driver's covariance is (HDOP * epe)^2 per horizontal axis; 2.1 m
+    # matches the M8's 2.5 m CEP and the sim relay's GNSS error. The driver's
+    # default is 4.0. No GST sentence: that needs receiver configuration.
+    epe_quality1: 2.1
